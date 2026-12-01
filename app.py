@@ -133,7 +133,16 @@ def home():
 def health():
     return jsonify({"status": "ok", "model": MODEL_NAME})
 
-
+@app.route("/api/recognize", methods=["GET", "POST"])
+def recognize_photo():
+    if request.method == "GET":
+        return """
+        <h3>Проверка /api/recognize</h3>
+        <form method="post" enctype="multipart/form-data">
+          <input type="file" name="image" accept="image/*" required />
+          <button type="submit">Распознать</button>
+        </form>
+        """
 @app.route("/api/recognize", methods=["POST"])
 def recognize_photo():
     """Принимает фото (поле 'image') и возвращает текстовый ответ + классификацию."""
