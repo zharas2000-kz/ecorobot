@@ -143,8 +143,6 @@ def recognize_photo():
           <button type="submit">Распознать</button>
         </form>
         """
-@app.route("/api/recognize", methods=["POST"])
-def recognize_photo():
     """Принимает фото (поле 'image') и возвращает текстовый ответ + классификацию."""
     if "image" not in request.files or not request.files["image"].filename:
         return jsonify({"error": "Передайте файл изображения в поле 'image'"}), 400
