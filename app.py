@@ -1,90 +1,175 @@
+import json
 import os
-from typing import Literal
-from flask import Flask, jsonify, request
+import uuid
+from flask import Flask, jsonify, render_template, request
 from google import genai
 from google.genai import types
-from pydantic import BaseModel, Field
+
+from trash_map import WASTE_META, init_trash_db, trash_bp
+
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+TEMP_IMG_DIR = os.path.join(BASE_DIR, "temp_scans")
+os.makedirs(TEMP_IMG_DIR, exist_ok=True)
 
 app = Flask(__name__)
+app.config["MAX_CONTENT_LENGTH"] = 10 * 1024 * 1024  # до 10 МБ
 
-# Инициализация клиента (берет GEMINI_API_KEY из переменных окружения Render)
-client = genai.Client(api_key=os.environ.get("GEMINI_API_KEY"))
+# Инициализируем таблицу SQLite и подключаем маршруты карты (/map и /api/reports)
+init_trash_db()
+app.register_blueprint(trash_bp)
 
-# Быстрая модель для оперативного ответа роботу (при необходимости можно поменять)
-MODEL_ID = os.environ.get("GEMINI_MODEL", "gemini-3.5-flash-lite")
+GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "").strip()
+MODEL_NAME = os.environ.get("GEMINI_MODEL", "gemini-2.5-flash")
+
+client = genai.Client(api_key=GEMINI_API_KEY) if GEMINI_API_KEY else None
 
 
-class MushroomCommand(BaseModel):
-    detected: bool = Field(description="Есть ли в кадре гриб")
-    toxicity: Literal["poisonous", "edible", "unknown", "none"] = Field(
-        description="poisonous — ядовитый, edible — съедобный, unknown — неясно, none — гриба нет"
+def guess_mime_type(filename: str) -> str:
+    ext = os.path.splitext(filename or "")[1].lower()
+    if ext in (".jpg", ".jpeg"):
+        return "image/jpeg"
+    if ext == ".png":
+        return "image/png"
+    if ext == ".webp":
+        return "image/webp"
+    return "image/jpeg"
+
+
+def analyze_waste_image(image_bytes: bytes, mime_type: str) -> dict:
+    """Распознаёт объект на фото и формирует классификацию + текстовый ответ."""
+    if not client:
+        return {
+            "waste_type": "plastic",
+            "detected_object": "Объект на фото (резервный режим без API-ключа)",
+            "fire_risk": False,
+            "animal_harm": True,
+            "soil_harm": True,
+            "text_response": (
+                "Не задан GEMINI_API_KEY. По умолчанию отмечен как пластик: "
+                "может вредить животным и загрязнять почву."
+            ),
+        }
+
+    prompt = (
+        "Ты экологический помощник проекта FIRST по мониторингу мусора и биоразнообразия. "
+        "Посмотри на фото и определи, какой объект или вид мусора изображён. "
+        "Ответь строго в формате JSON без markdown-оформления с полями:\n"
+        '{\n'
+        '  "waste_type": "glass | plastic | metal | hazardous | paper_organic",\n'
+        '  "detected_object": "краткое название объекта на русском",\n'
+        '  "fire_risk": true или false,\n'
+        '  "animal_harm": true или false,\n'
+        '  "soil_harm": true или false,\n'
+        '  "text_response": "чёткий текстовый ответ на русском: что распознано, '
+        'пожароопасно ли (например стекло на солнце), вредно ли для животных и почвы, '
+        'и что лучше сделать"\n'
+        "}"
     )
-    action: Literal["collect", "ignore", "approach", "search"] = Field(
-        description="collect — собрать, ignore — объехать/пропустить, approach — подъехать ближе, search — продолжить поиск"
+
+    response = client.models.generate_content(
+        model=MODEL_NAME,
+        contents=[
+            types.Part.from_bytes(data=image_bytes, mime_type=mime_type),
+            prompt,
+        ],
     )
-    offset_x: int = Field(
-        description="Горизонтальное смещение объекта от центра кадра от -100 (слева) до +100 (справа); 0 если по центру или нет цели"
-    )
-    confidence: float = Field(description="Уверенность оценки от 0.0 до 1.0")
 
+    raw_text = (response.text or "").strip()
 
-SYSTEM_INSTRUCTION = """
-Ты — модуль машинного зрения для учебного робота-сборщика грибов.
-Проанализируй кадр с камеры перед манипулятором и верни строго JSON по заданной схеме.
-Правила принятия решения:
-- Если гриб явно ядовитый (например, красный или пантерный мухомор, бледная поганка, ложноопенок) и хорошо виден — toxicity="poisonous", action="collect".
-- Если гриб съедобный (например, белый, подосиновик, шампиньон, лисичка) — toxicity="edible", action="ignore".
-- Если гриб виден издалека или частично — action="approach" и укажи offset_x.
-- Если грибов на кадре нет — detected=false, toxicity="none", action="search", offset_x=0.
-Не выдумывай факты при плохом освещении или размытии: ставь toxicity="unknown" и action="search".
-"""
-
-
-def extract_image_bytes(req) -> bytes | None:
-    """Поддерживает и сырой JPEG в теле запроса, и multipart/form-data."""
-    if "image" in req.files:
-        data = req.files["image"].read()
-        return data if data else None
-    if req.data:
-        return req.data
-    return None
-
-
-@app.post("/analyze-mushroom")
-def analyze_mushroom():
-    image_bytes = extract_image_bytes(request)
-    if not image_bytes:
-        return jsonify({"error": "Image bytes not provided"}), 400
-
-    mime_type = request.headers.get("Content-Type", "image/jpeg").split(";")[0].strip()
-    if mime_type not in ("image/jpeg", "image/png", "image/webp"):
-        mime_type = "image/jpeg"
+    # Пытаемся распарсить JSON, если модель вернула его в чистом виде или внутри блока ```json
+    cleaned = raw_text
+    if cleaned.startswith("```"):
+        lines = cleaned.splitlines()
+        cleaned = "\n".join(line for line in lines if not line.strip().startswith("```")).strip()
 
     try:
-        response = client.models.generate_content(
-            model=MODEL_ID,
-            contents=[
-                types.Part.from_bytes(data=image_bytes, mime_type=mime_type),
-                "Оцени гриб на кадре и выдай команду для робота.",
-            ],
-            config=types.GenerateContentConfig(
-                system_instruction=SYSTEM_INSTRUCTION,
-                temperature=0.1,
-                response_mime_type="application/json",
-                response_schema=MushroomCommand,
-            ),
-        )
+        parsed = json.loads(cleaned)
+        waste_type = str(parsed.get("waste_type", "plastic")).strip().lower()
+        if waste_type not in WASTE_META:
+            waste_type = "plastic"
 
-        # response.parsed уже является экземпляром MushroomCommand при валидном JSON
-        if response.parsed is not None:
-            payload = response.parsed.model_dump()
-        else:
-            payload = MushroomCommand.model_validate_json(response.text).model_dump()
+        meta = WASTE_META[waste_type]
+        detected_object = str(parsed.get("detected_object") or meta["label"]).strip()
+        fire_risk = bool(parsed.get("fire_risk", meta["fire_risk"]))
+        animal_harm = bool(parsed.get("animal_harm", meta["animal_harm"]))
+        soil_harm = bool(parsed.get("soil_harm", meta["soil_harm"]))
+        text_response = str(parsed.get("text_response") or "").strip()
 
-        # Ограничиваем offset_x диапазоном [-100, 100] на случай выхода за границы
-        payload["offset_x"] = max(-100, min(100, int(payload["offset_x"])))
-        return jsonify(payload), 200
+        if not text_response:
+            text_response = (
+                f"Распознано: {detected_object} (категория: {meta['label']}). "
+                f"Пожароопасность: {'да' if fire_risk else 'нет'}. "
+                f"Вред животным: {'да' if animal_harm else 'нет'}. "
+                f"{meta['summary']}."
+            )
 
-    except Exception as exc:
-        app.logger.exception("Ошибка при обращении к Gemini API")
-        return jsonify({"error": str(exc)}), 502
+        return {
+            "waste_type": waste_type,
+            "detected_object": detected_object,
+            "fire_risk": fire_risk,
+            "animal_harm": animal_harm,
+            "soil_harm": soil_harm,
+            "text_response": text_response,
+        }
+    except Exception:
+        # Если модель вернула обычный текст вместо JSON — отдаём его напрямую
+        return {
+            "waste_type": "plastic",
+            "detected_object": "Распознанный объект",
+            "fire_risk": False,
+            "animal_harm": True,
+            "soil_harm": True,
+            "text_response": raw_text or "Не удалось распознать объект на изображении.",
+        }
+
+
+@app.route("/")
+def home():
+    # Если у вас уже есть свой шаблон главной страницы, оставьте его рендер
+    return render_template("trash_map.html")
+
+
+@app.route("/health")
+def health():
+    return jsonify({"status": "ok", "model": MODEL_NAME})
+
+
+@app.route("/api/recognize", methods=["POST"])
+def recognize_photo():
+    """Принимает фото (поле 'image') и возвращает текстовый ответ + классификацию."""
+    if "image" not in request.files or not request.files["image"].filename:
+        return jsonify({"error": "Передайте файл изображения в поле 'image'"}), 400
+
+    file = request.files["image"]
+    image_bytes = file.read()
+    if not image_bytes:
+        return jsonify({"error": "Пустой файл изображения"}), 400
+
+    mime_type = file.mimetype or guess_mime_type(file.filename)
+
+    # При необходимости сохраняем временный файл для отладки
+    tmp_name = f"{uuid.uuid4().hex}.jpg"
+    with open(os.path.join(TEMP_IMG_DIR, tmp_name), "wb") as f:
+        f.write(image_bytes)
+
+    result = analyze_waste_image(image_bytes, mime_type)
+
+    # Если клиент запросил только plain text (?format=text), отдаём чистый текст
+    if request.args.get("format") == "text":
+        return result["text_response"], 200, {"Content-Type": "text/plain; charset=utf-8"}
+
+    return jsonify(
+        {
+            "text": result["text_response"],
+            "waste_type": result["waste_type"],
+            "detected_object": result["detected_object"],
+            "fire_risk": result["fire_risk"],
+            "animal_harm": result["animal_harm"],
+            "soil_harm": result["soil_harm"],
+        }
+    )
+
+
+if __name__ == "__main__":
+    port = int(os.environ.get("PORT", 5000))
+    app.run(host="0.0.0.0", port=port, debug=True)
