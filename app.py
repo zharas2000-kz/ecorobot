@@ -11,7 +11,7 @@ app = Flask(__name__)
 client = genai.Client(api_key=os.environ.get("GEMINI_API_KEY"))
 
 # Быстрая модель для оперативного ответа роботу (при необходимости можно поменять)
-MODEL_ID = os.environ.get("GEMINI_MODEL", "gemini-2.5-flash")
+MODEL_ID = os.environ.get("GEMINI_MODEL", "gemini-3.5-flash-lite")
 
 
 class MushroomCommand(BaseModel):
