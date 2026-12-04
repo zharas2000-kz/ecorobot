@@ -39,6 +39,12 @@
       font-size: 13px;
       display: block;
     }
+    .header-right {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
     .stats {
       display: flex;
       flex-wrap: wrap;
@@ -50,6 +56,27 @@
       padding: 6px 11px;
       border-radius: 8px;
       white-space: nowrap;
+    }
+    .lang-switch {
+      display: inline-flex;
+      border-radius: 8px;
+      overflow: hidden;
+      background: rgba(255, 255, 255, 0.14);
+      border: 1px solid rgba(255, 255, 255, 0.3);
+    }
+    .lang-btn {
+      border: none;
+      border-radius: 0;
+      background: transparent;
+      color: #ffffff;
+      padding: 6px 11px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .lang-btn.active {
+      background: #ffffff;
+      color: #164b34;
     }
     .filters {
       background: #ffffff;
@@ -265,50 +292,56 @@
 <body>
   <header>
     <div class="brand">
-      Эко-робот FIRST
-      <span>Мониторинг мусора и угроз биоразнообразию</span>
+      <span id="t-brand-title" style="display:inline; font-size:16px; font-weight:700; opacity:1;">Эко-робот FIRST</span>
+      <span id="t-brand-sub">Мониторинг мусора и угроз биоразнообразию</span>
     </div>
-    <div class="stats">
-      <div class="stat">Всего точек: <strong id="s-total">0</strong></div>
-      <div class="stat">Не убрано: <strong id="s-active">0</strong></div>
-      <div class="stat">🔥 Пожароопасно: <strong id="s-fire">0</strong></div>
-      <div class="stat">🐾 Вред животным: <strong id="s-animal">0</strong></div>
+    <div class="header-right">
+      <div class="stats">
+        <div class="stat"><span id="t-s-total">Всего точек</span>: <strong id="s-total">0</strong></div>
+        <div class="stat"><span id="t-s-active">Не убрано</span>: <strong id="s-active">0</strong></div>
+        <div class="stat">🔥 <span id="t-s-fire">Пожароопасно</span>: <strong id="s-fire">0</strong></div>
+        <div class="stat">🐾 <span id="t-s-animal">Вред животным</span>: <strong id="s-animal">0</strong></div>
+      </div>
+      <div class="lang-switch" role="group" aria-label="Language">
+        <button type="button" class="lang-btn active" id="btn-ru" onclick="setLang('ru')">RU</button>
+        <button type="button" class="lang-btn" id="btn-kk" onclick="setLang('kk')">ҚАЗ</button>
+      </div>
     </div>
   </header>
 
   <div class="filters">
     <label>
-      Вид мусора:
+      <span id="t-f-type-lbl">Вид мусора</span>:
       <select id="f-type">
-        <option value="all">Все виды</option>
-        <option value="glass">Стекло</option>
-        <option value="plastic">Пластик</option>
-        <option value="metal">Металл</option>
-        <option value="hazardous">Опасные отходы</option>
-        <option value="paper_organic">Бумага / органика</option>
+        <option value="all" id="fopt-all">Все виды</option>
+        <option value="glass" id="fopt-glass">Стекло</option>
+        <option value="plastic" id="fopt-plastic">Пластик</option>
+        <option value="metal" id="fopt-metal">Металл</option>
+        <option value="hazardous" id="fopt-hazardous">Опасные отходы</option>
+        <option value="paper_organic" id="fopt-paper">Бумага / органика</option>
       </select>
     </label>
 
     <label>
-      Статус:
+      <span id="t-f-status-lbl">Статус</span>:
       <select id="f-status">
-        <option value="all">Все</option>
-        <option value="new">Не убрано</option>
-        <option value="cleaned">Убрано</option>
+        <option value="all" id="sopt-all">Все</option>
+        <option value="new" id="sopt-new">Не убрано</option>
+        <option value="cleaned" id="sopt-cleaned">Убрано</option>
       </select>
     </label>
 
     <label>
       <input type="checkbox" id="f-fire" />
-      🔥 Только пожароопасные
+      🔥 <span id="t-f-fire">Только пожароопасные</span>
     </label>
 
     <label>
       <input type="checkbox" id="f-animal" />
-      🐾 Только вред животным
+      🐾 <span id="t-f-animal">Только вред животным</span>
     </label>
 
-    <button type="button" class="primary" onclick="refreshMap()">Обновить карту</button>
+    <button type="button" class="primary" id="btn-refresh" onclick="refreshMap()">Обновить карту</button>
     <button type="button" class="secondary" id="toggle-form-btn" onclick="toggleFormPanel()">
       + Добавить точку
     </button>
@@ -318,21 +351,21 @@
     <div id="map"></div>
 
     <aside class="add-panel" id="add-panel">
-      <h2>Новая точка загрязнения</h2>
+      <h2 id="t-panel-title">Новая точка загрязнения</h2>
       <form id="add-report-form" onsubmit="submitReport(event)">
         <div class="form-group">
-          <label class="field-label" for="inp-type">Вид мусора</label>
+          <label class="field-label" for="inp-type" id="t-inp-type-lbl">Вид мусора</label>
           <select id="inp-type" name="waste_type" onchange="applyDefaultRisks()">
-            <option value="glass">Стекло</option>
-            <option value="plastic" selected>Пластик</option>
-            <option value="metal">Металл</option>
-            <option value="hazardous">Опасные отходы</option>
-            <option value="paper_organic">Бумага / органика</option>
+            <option value="glass" id="iopt-glass">Стекло</option>
+            <option value="plastic" id="iopt-plastic" selected>Пластик</option>
+            <option value="metal" id="iopt-metal">Металл</option>
+            <option value="hazardous" id="iopt-hazardous">Опасные отходы</option>
+            <option value="paper_organic" id="iopt-paper">Бумага / органика</option>
           </select>
         </div>
 
         <div class="form-group">
-          <label class="field-label" for="inp-object">Что обнаружено</label>
+          <label class="field-label" for="inp-object" id="t-inp-obj-lbl">Что обнаружено</label>
           <input
             type="text"
             id="inp-object"
@@ -342,16 +375,16 @@
         </div>
 
         <div class="form-group">
-          <label class="field-label">Теги экологических угроз</label>
+          <label class="field-label" id="t-risks-lbl">Теги экологических угроз</label>
           <div class="risk-checks">
-            <label><input type="checkbox" id="inp-fire" /> 🔥 Пожароопасно</label>
-            <label><input type="checkbox" id="inp-animal" checked /> 🐾 Вредно для животных</label>
-            <label><input type="checkbox" id="inp-soil" checked /> 🌱 Вредно для почвы / воды</label>
+            <label><input type="checkbox" id="inp-fire" /> 🔥 <span id="t-chk-fire">Пожароопасно</span></label>
+            <label><input type="checkbox" id="inp-animal" checked /> 🐾 <span id="t-chk-animal">Вредно для животных</span></label>
+            <label><input type="checkbox" id="inp-soil" checked /> 🌱 <span id="t-chk-soil">Вредно для почвы / воды</span></label>
           </div>
         </div>
 
         <div class="form-group">
-          <label class="field-label">Координаты (широта / долгота)</label>
+          <label class="field-label" id="t-coords-lbl">Координаты (широта / долгота)</label>
           <div class="coord-row">
             <input
               type="number"
@@ -387,7 +420,7 @@
         </div>
 
         <div class="form-group">
-          <label class="field-label" for="inp-summary">Описание угрозы / комментарий</label>
+          <label class="field-label" for="inp-summary" id="t-summary-lbl">Описание угрозы / комментарий</label>
           <input
             type="text"
             id="inp-summary"
@@ -397,11 +430,11 @@
         </div>
 
         <div class="form-group">
-          <label class="field-label" for="inp-image">Фото объекта (необязательно)</label>
+          <label class="field-label" for="inp-image" id="t-image-lbl">Фото объекта (необязательно)</label>
           <input type="file" id="inp-image" name="image" accept="image/*" />
         </div>
 
-        <button type="submit" class="primary submit-btn">Сохранить точку на карте</button>
+        <button type="submit" class="primary submit-btn" id="t-submit-btn">Сохранить точку на карте</button>
         <div class="form-msg" id="form-msg"></div>
       </form>
     </aside>
@@ -412,6 +445,146 @@
     crossorigin=""
   ></script>
   <script>
+    const I18N = {
+      ru: {
+        pageTitle: "Карта мусора и экологических угроз — FIRST",
+        brandTitle: "Эко-робот FIRST",
+        brandSub: "Мониторинг мусора и угроз биоразнообразию",
+        sTotal: "Всего точек",
+        sActive: "Не убрано",
+        sFire: "Пожароопасно",
+        sAnimal: "Вред животным",
+        fTypeLbl: "Вид мусора",
+        allTypes: "Все виды",
+        fStatusLbl: "Статус",
+        allStatuses: "Все",
+        statusNew: "Не убрано",
+        statusCleaned: "Убрано",
+        fFire: "Только пожароопасные",
+        fAnimal: "Только вред животным",
+        btnRefresh: "Обновить карту",
+        btnAddOpen: "+ Добавить точку",
+        btnAddClose: "✕ Закрыть форму",
+        panelTitle: "Новая точка загрязнения",
+        inpTypeLbl: "Вид мусора",
+        inpObjLbl: "Что обнаружено",
+        objPlaceholder: "Например: стеклянная бутылка у сосны",
+        risksLbl: "Теги экологических угроз",
+        chkFire: "Пожароопасно",
+        chkAnimal: "Вредно для животных",
+        chkSoil: "Вредно для почвы / воды",
+        coordsLbl: "Координаты (широта / долгота)",
+        latPlaceholder: "Широта (lat)",
+        lonPlaceholder: "Долгота (lon)",
+        pickBtn: "Указать координаты кликом по карте",
+        pickCancelBtn: "Отменить выбор на карте",
+        pickHint: "Можно ввести координаты вручную или нажать кнопку выше и кликнуть по карте.",
+        pickActiveHint: "Кликните в нужном месте карты — координаты подставятся в форму.",
+        summaryLbl: "Описание угрозы / комментарий",
+        summaryPlaceholder: "Необязательно — заполнится автоматически",
+        imageLbl: "Фото объекта (необязательно)",
+        submitBtn: "Сохранить точку на карте",
+        sending: "Отправка...",
+        badCoords: "Введите корректные числовые координаты.",
+        saveErr: "Ошибка при сохранении точки.",
+        savedMsg: (id) => `Точка #${id} добавлена на карту.`,
+        netErr: "Сетевая ошибка при отправке отчёта.",
+        badgeFire: "🔥 Пожароопасно",
+        badgeAnimal: "🐾 Вред животным",
+        badgeSoil: "🌱 Почва / вода",
+        markCleaned: "Отметить как убранное",
+        markNew: "Вернуть в «Не убрано»",
+        categoryLbl: "Категория",
+        coordsPopupLbl: "Координаты",
+        statusPopupLbl: "Статус",
+        timePopupLbl: "Время",
+        gpsFix: "GPS Fix",
+        gpsNoFix: "Тест / без Fix",
+        imgAlt: "Фото находки",
+        unknownObj: "Объект на маршруте",
+        wasteNames: {
+          glass: "Стекло",
+          plastic: "Пластик",
+          metal: "Металл",
+          hazardous: "Опасные отходы",
+          paper_organic: "Бумага / органика"
+        }
+      },
+      kk: {
+        pageTitle: "Қоқыс және экологиялық қауіптер картасы — FIRST",
+        brandTitle: "Эко-робот FIRST",
+        brandSub: "Қоқыс пен биоалуантүрлілікке қауіптерді бақылау",
+        sTotal: "Барлық нүкте",
+        sActive: "Тазаланбаған",
+        sFire: "Өрт қаупі",
+        sAnimal: "Жануарларға зиян",
+        fTypeLbl: "Қоқыс түрі",
+        allTypes: "Барлық түрлері",
+        fStatusLbl: "Мәртебесі",
+        allStatuses: "Барлығы",
+        statusNew: "Тазаланбаған",
+        statusCleaned: "Тазаланды",
+        fFire: "Тек өрт қауіптілері",
+        fAnimal: "Тек жануарларға зияндылары",
+        btnRefresh: "Картаны жаңарту",
+        btnAddOpen: "+ Нүкте қосу",
+        btnAddClose: "✕ Нысанды жабу",
+        panelTitle: "Жаңа ластану нүктесі",
+        inpTypeLbl: "Қоқыс түрі",
+        inpObjLbl: "Не анықталды",
+        objPlaceholder: "Мысалы: қарағай түбіндегі шыны бөтелке",
+        risksLbl: "Экологиялық қауіп белгілері",
+        chkFire: "Өрт қаупі бар",
+        chkAnimal: "Жануарларға зиян",
+        chkSoil: "Топырақ / суға зиян",
+        coordsLbl: "Координаттар (ендік / бойлық)",
+        latPlaceholder: "Ендік (lat)",
+        lonPlaceholder: "Бойлық (lon)",
+        pickBtn: "Картаны басып координатты көрсету",
+        pickCancelBtn: "Картадан таңдауды болдырмау",
+        pickHint: "Координаттарды қолмен енгізуге немесе жоғарыдағы түймені басып картаны шертуге болады.",
+        pickActiveHint: "Картаның қажетті жерін басыңыз — координаттар нысанға қойылады.",
+        summaryLbl: "Қауіп сипаттамасы / түсініктеме",
+        summaryPlaceholder: "Міндетті емес — автоматты түрде толтырылады",
+        imageLbl: "Нысан суреті (міндетті емес)",
+        submitBtn: "Нүктені картаға сақтау",
+        sending: "Жіберілуде...",
+        badCoords: "Дұрыс сандық координаттарды енгізіңіз.",
+        saveErr: "Нүктені сақтау кезінде қате шықты.",
+        savedMsg: (id) => `#${id} нүкте картаға қосылды.`,
+        netErr: "Есепті жіберу кезінде желі қатесі шықты.",
+        badgeFire: "🔥 Өрт қаупі",
+        badgeAnimal: "🐾 Жануарларға зиян",
+        badgeSoil: "🌱 Топырақ / су",
+        markCleaned: "Тазаланды деп белгілеу",
+        markNew: "«Тазаланбаған» күйіне қайтару",
+        categoryLbl: "Санаты",
+        coordsPopupLbl: "Координаттар",
+        statusPopupLbl: "Мәртебесі",
+        timePopupLbl: "Уақыты",
+        gpsFix: "GPS Fix",
+        gpsNoFix: "Тест / Fix жоқ",
+        imgAlt: "Табылған нысан суреті",
+        unknownObj: "Бағыттағы нысан",
+        wasteNames: {
+          glass: "Шыны",
+          plastic: "Пластик",
+          metal: "Металл",
+          hazardous: "Қауіпті қалдықтар",
+          paper_organic: "Қағаз / органика"
+        }
+      }
+    };
+
+    let currentLang = localStorage.getItem("first_eco_lang") || "ru";
+    if (!I18N[currentLang]) currentLang = "ru";
+
+    let lastReports = [];
+
+    function t(key) {
+      return I18N[currentLang][key] ?? I18N.ru[key];
+    }
+
     const map = L.map("map").setView([52.2873, 76.9674], 12);
 
     L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
@@ -439,20 +612,83 @@
       paper_organic: "#2e7d32"
     };
 
-    const WASTE_NAMES = {
-      glass: "Стекло",
-      plastic: "Пластик",
-      metal: "Металл",
-      hazardous: "Опасные отходы",
-      paper_organic: "Бумага / органика"
-    };
-
     function escapeHtml(value) {
       return String(value ?? "")
         .replace(/&/g, "&amp;")
         .replace(/</g, "&lt;")
         .replace(/>/g, "&gt;")
         .replace(/"/g, "&quot;");
+    }
+
+    function applyLanguage() {
+      document.documentElement.lang = currentLang;
+      document.title = t("pageTitle");
+      document.getElementById("btn-ru").classList.toggle("active", currentLang === "ru");
+      document.getElementById("btn-kk").classList.toggle("active", currentLang === "kk");
+
+      document.getElementById("t-brand-title").textContent = t("brandTitle");
+      document.getElementById("t-brand-sub").textContent = t("brandSub");
+      document.getElementById("t-s-total").textContent = t("sTotal");
+      document.getElementById("t-s-active").textContent = t("sActive");
+      document.getElementById("t-s-fire").textContent = t("sFire");
+      document.getElementById("t-s-animal").textContent = t("sAnimal");
+
+      document.getElementById("t-f-type-lbl").textContent = t("fTypeLbl");
+      document.getElementById("fopt-all").textContent = t("allTypes");
+      document.getElementById("t-f-status-lbl").textContent = t("fStatusLbl");
+      document.getElementById("sopt-all").textContent = t("allStatuses");
+      document.getElementById("sopt-new").textContent = t("statusNew");
+      document.getElementById("sopt-cleaned").textContent = t("statusCleaned");
+      document.getElementById("t-f-fire").textContent = t("fFire");
+      document.getElementById("t-f-animal").textContent = t("fAnimal");
+      document.getElementById("btn-refresh").textContent = t("btnRefresh");
+
+      const panelOpen = document.getElementById("add-panel").classList.contains("open");
+      document.getElementById("toggle-form-btn").textContent = panelOpen ? t("btnAddClose") : t("btnAddOpen");
+
+      document.getElementById("t-panel-title").textContent = t("panelTitle");
+      document.getElementById("t-inp-type-lbl").textContent = t("inpTypeLbl");
+      document.getElementById("t-inp-obj-lbl").textContent = t("inpObjLbl");
+      document.getElementById("inp-object").placeholder = t("objPlaceholder");
+      document.getElementById("t-risks-lbl").textContent = t("risksLbl");
+      document.getElementById("t-chk-fire").textContent = t("chkFire");
+      document.getElementById("t-chk-animal").textContent = t("chkAnimal");
+      document.getElementById("t-chk-soil").textContent = t("chkSoil");
+      document.getElementById("t-coords-lbl").textContent = t("coordsLbl");
+      document.getElementById("inp-lat").placeholder = t("latPlaceholder");
+      document.getElementById("inp-lon").placeholder = t("lonPlaceholder");
+
+      const pickBtn = document.getElementById("pick-map-btn");
+      const pickHint = document.getElementById("pick-hint");
+      pickBtn.textContent = pickingOnMap ? t("pickCancelBtn") : t("pickBtn");
+      pickHint.textContent = pickingOnMap ? t("pickActiveHint") : t("pickHint");
+
+      document.getElementById("t-summary-lbl").textContent = t("summaryLbl");
+      document.getElementById("inp-summary").placeholder = t("summaryPlaceholder");
+      document.getElementById("t-image-lbl").textContent = t("imageLbl");
+      document.getElementById("t-submit-btn").textContent = t("submitBtn");
+
+      const wNames = t("wasteNames");
+      document.getElementById("fopt-glass").textContent = wNames.glass;
+      document.getElementById("fopt-plastic").textContent = wNames.plastic;
+      document.getElementById("fopt-metal").textContent = wNames.metal;
+      document.getElementById("fopt-hazardous").textContent = wNames.hazardous;
+      document.getElementById("fopt-paper").textContent = wNames.paper_organic;
+
+      document.getElementById("iopt-glass").textContent = wNames.glass;
+      document.getElementById("iopt-plastic").textContent = wNames.plastic;
+      document.getElementById("iopt-metal").textContent = wNames.metal;
+      document.getElementById("iopt-hazardous").textContent = wNames.hazardous;
+      document.getElementById("iopt-paper").textContent = wNames.paper_organic;
+
+      renderMarkers(lastReports);
+    }
+
+    function setLang(lang) {
+      if (!I18N[lang]) return;
+      currentLang = lang;
+      localStorage.setItem("first_eco_lang", lang);
+      applyLanguage();
     }
 
     function applyDefaultRisks() {
@@ -466,7 +702,9 @@
     function toggleFormPanel() {
       const panel = document.getElementById("add-panel");
       panel.classList.toggle("open");
-      if (!panel.classList.contains("open") && pickingOnMap) {
+      const open = panel.classList.contains("open");
+      document.getElementById("toggle-form-btn").textContent = open ? t("btnAddClose") : t("btnAddOpen");
+      if (!open && pickingOnMap) {
         toggleMapPick(false);
       }
       setTimeout(() => map.invalidateSize(), 150);
@@ -478,13 +716,13 @@
       const hint = document.getElementById("pick-hint");
       if (pickingOnMap) {
         btn.classList.add("active");
-        btn.textContent = "Отменить выбор на карте";
-        hint.textContent = "Кликните в нужном месте карты — координаты подставятся в форму.";
+        btn.textContent = t("pickCancelBtn");
+        hint.textContent = t("pickActiveHint");
         map.getContainer().style.cursor = "crosshair";
       } else {
         btn.classList.remove("active");
-        btn.textContent = "Указать координаты кликом по карте";
-        hint.textContent = "Можно ввести координаты вручную или нажать кнопку выше и кликнуть по карте.";
+        btn.textContent = t("pickBtn");
+        hint.textContent = t("pickHint");
         map.getContainer().style.cursor = "";
       }
     }
@@ -514,13 +752,13 @@
       event.preventDefault();
       const msgEl = document.getElementById("form-msg");
       msgEl.className = "form-msg";
-      msgEl.textContent = "Отправка...";
+      msgEl.textContent = t("sending");
 
       const lat = parseFloat(document.getElementById("inp-lat").value);
       const lon = parseFloat(document.getElementById("inp-lon").value);
       if (Number.isNaN(lat) || Number.isNaN(lon)) {
         msgEl.className = "form-msg msg-err";
-        msgEl.textContent = "Введите корректные числовые координаты.";
+        msgEl.textContent = t("badCoords");
         return;
       }
 
@@ -553,12 +791,12 @@
         const data = await res.json();
         if (!res.ok) {
           msgEl.className = "form-msg msg-err";
-          msgEl.textContent = data.error || "Ошибка при сохранении точки.";
+          msgEl.textContent = data.error || t("saveErr");
           return;
         }
 
         msgEl.className = "form-msg msg-ok";
-        msgEl.textContent = `Точка #${data.id} добавлена на карту.`;
+        msgEl.textContent = t("savedMsg")(data.id);
         document.getElementById("inp-object").value = "";
         document.getElementById("inp-summary").value = "";
         fileInput.value = "";
@@ -572,47 +810,72 @@
         await refreshMap();
       } catch (err) {
         msgEl.className = "form-msg msg-err";
-        msgEl.textContent = "Сетевая ошибка при отправке отчёта.";
+        msgEl.textContent = t("netErr");
       }
     }
 
     function buildPopup(r) {
       const badges = [
-        r.fire_risk ? `<span class="badge badge-fire">🔥 Пожароопасно</span>` : "",
-        r.animal_harm ? `<span class="badge badge-animal">🐾 Вред животным</span>` : "",
-        r.soil_harm ? `<span class="badge badge-soil">🌱 Почва / вода</span>` : ""
+        r.fire_risk ? `<span class="badge badge-fire">${escapeHtml(t("badgeFire"))}</span>` : "",
+        r.animal_harm ? `<span class="badge badge-animal">${escapeHtml(t("badgeAnimal"))}</span>` : "",
+        r.soil_harm ? `<span class="badge badge-soil">${escapeHtml(t("badgeSoil"))}</span>` : ""
       ].join("");
 
       const imgHtml = r.image_url
-        ? `<img class="popup-img" src="${escapeHtml(r.image_url)}" alt="Фото находки" />`
+        ? `<img class="popup-img" src="${escapeHtml(r.image_url)}" alt="${escapeHtml(t("imgAlt"))}" />`
         : "";
 
       const nextStatus = r.status === "new" ? "cleaned" : "new";
-      const btnText = r.status === "new"
-        ? "Отметить как убранное"
-        : "Вернуть в «Не убрано»";
+      const btnText = r.status === "new" ? t("markCleaned") : t("markNew");
 
-      const catLabel = WASTE_NAMES[r.waste_type] || escapeHtml(r.waste_type);
-      const gpsNote = r.gps_fix ? "GPS Fix" : "Тест / без Fix";
-      const statusText = r.status === "new" ? "Не убрано" : "Убрано";
+      const wNames = t("wasteNames");
+      const catLabel = wNames[r.waste_type] || r.waste_type || "";
+      const gpsNote = r.gps_fix ? t("gpsFix") : t("gpsNoFix");
+      const statusText = r.status === "new" ? t("statusNew") : t("statusCleaned");
+      const objTitle = r.detected_object || t("unknownObj");
 
       return `
         <div class="popup-card">
           ${imgHtml}
-          <div class="popup-title">${escapeHtml(r.detected_object)}</div>
-          <div class="popup-meta">Категория: <strong>${escapeHtml(catLabel)}</strong></div>
+          <div class="popup-title">${escapeHtml(objTitle)}</div>
+          <div class="popup-meta">${escapeHtml(t("categoryLbl"))}: <strong>${escapeHtml(catLabel)}</strong></div>
           <div>${badges}</div>
           <div class="popup-summary">${escapeHtml(r.risk_summary)}</div>
           <div class="popup-meta">
-            Координаты: ${Number(r.latitude).toFixed(5)}, ${Number(r.longitude).toFixed(5)} (${gpsNote})
+            ${escapeHtml(t("coordsPopupLbl"))}: ${Number(r.latitude).toFixed(5)}, ${Number(r.longitude).toFixed(5)} (${escapeHtml(gpsNote)})
           </div>
-          <div class="popup-meta">Статус: <strong>${statusText}</strong></div>
-          <div class="popup-meta">Время: ${escapeHtml(r.created_at)}</div>
+          <div class="popup-meta">${escapeHtml(t("statusPopupLbl"))}: <strong>${escapeHtml(statusText)}</strong></div>
+          <div class="popup-meta">${escapeHtml(t("timePopupLbl"))}: ${escapeHtml(r.created_at)}</div>
           <button type="button" class="btn-status" onclick="toggleStatus(${Number(r.id)}, '${nextStatus}')">
-            ${btnText}
+            ${escapeHtml(btnText)}
           </button>
         </div>
       `;
+    }
+
+    function renderMarkers(reports) {
+      markersLayer.clearLayers();
+
+      (reports || []).forEach((r) => {
+        const lat = Number(r.latitude);
+        const lon = Number(r.longitude);
+        if (Number.isNaN(lat) || Number.isNaN(lon)) return;
+
+        const fill = r.status === "cleaned"
+          ? "#94a69d"
+          : (WASTE_COLORS[r.waste_type] || "#e67e22");
+
+        const marker = L.circleMarker([lat, lon], {
+          radius: r.fire_risk ? 11 : 9,
+          color: "#14221b",
+          weight: 1.5,
+          fillColor: fill,
+          fillOpacity: r.status === "cleaned" ? 0.45 : 0.9
+        });
+
+        marker.bindPopup(buildPopup(r));
+        marker.addTo(markersLayer);
+      });
     }
 
     async function toggleStatus(id, status) {
@@ -648,28 +911,8 @@
         document.getElementById("s-fire").textContent = data.stats?.fire_risk ?? 0;
         document.getElementById("s-animal").textContent = data.stats?.animal_harm ?? 0;
 
-        markersLayer.clearLayers();
-
-        (data.reports || []).forEach((r) => {
-          const lat = Number(r.latitude);
-          const lon = Number(r.longitude);
-          if (Number.isNaN(lat) || Number.isNaN(lon)) return;
-
-          const fill = r.status === "cleaned"
-            ? "#94a69d"
-            : (WASTE_COLORS[r.waste_type] || "#e67e22");
-
-          const marker = L.circleMarker([lat, lon], {
-            radius: r.fire_risk ? 11 : 9,
-            color: "#14221b",
-            weight: 1.5,
-            fillColor: fill,
-            fillOpacity: r.status === "cleaned" ? 0.45 : 0.9
-          });
-
-          marker.bindPopup(buildPopup(r));
-          marker.addTo(markersLayer);
-        });
+        lastReports = data.reports || [];
+        renderMarkers(lastReports);
       } catch (err) {
         console.error("Ошибка загрузки отчётов:", err);
       }
@@ -680,6 +923,7 @@
     });
 
     applyDefaultRisks();
+    applyLanguage();
     refreshMap();
   </script>
 </body>
