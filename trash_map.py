@@ -279,3 +279,28 @@ def patch_status(report_id):
         return jsonify({"error": "Отчёт не найден"}), 404
 
     return jsonify({"id": report_id, "status": new_status})
+    
+@trash_bp.route("/api/reports/<int:report_id>", methods=["DELETE"])
+def delete_report(report_id):
+    conn = get_db()
+    row = conn.execute("SELECT image_url FROM trash_reports WHERE id = ?", (report_id,)).fetchone()
+    if row is None:
+        conn.close()
+        return jsonify({"error": "Отчёт не найден"}), 404
+
+    # Удаляем прикреплённый файл фото с диска, если он был загружен
+    image_url = row["image_url"]
+    if image_url and image_url.startswith("/trash-uploads/"):
+        fname = os.path.basename(image_url)
+        fpath = os.path.join(UPLOAD_DIR, fname)
+        if os.path.exists(fpath):
+            try:
+                os.remove(fpath)
+            except OSError:
+                pass
+
+    conn.execute("DELETE FROM trash_reports WHERE id = ?", (report_id,))
+    conn.commit()
+    conn.close()
+
+    return jsonify({"deleted": True, "id": report_id}), 200
